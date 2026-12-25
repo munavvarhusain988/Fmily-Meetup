@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Meetup — Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b31;
+      --card-2: #192440;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --border: rgba(255,255,255,0.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button, input {
+      background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 14px; font-size: 0.9rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #061220; border: none; }
+    .grid-kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px; margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 0.82rem; }
+    .kpi-val { font-size: 1.8rem; font-weight: 700; margin-top: 6px; }
+    .grid-charts {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px; margin-bottom: 18px;
+    }
+    .chart-box { position: relative; height: 290px; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center;
+      margin-bottom: 12px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      padding: 10px 12px; border-bottom: 1px solid var(--border);
+      text-align: left; white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 600; background: var(--card-2); }
+    .status { font-size: 0.85rem; color: var(--accent-2); margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Family Meetup — Registration Dashboard</h1>
+        <div class="sub">Live statistics, graphs &amp; registrations from Google Sheets</div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="refreshBtn">Refresh Data</button>
+        <button id="exportBtn">Download CSV</button>
+      </div>
+    </header>
+
+    <div class="status" id="statusText">Loading data...</div>
+
+    <div class="grid-kpis">
+      <div class="card">
+        <div class="kpi-label">Total Registrations</div>
+        <div class="kpi-val" id="kpiTotal">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Total Members / Attendees</div>
+        <div class="kpi-val" id="kpiMembers">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Unique Families / Groups</div>
+        <div class="kpi-val" id="kpiGroups">0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Latest Entry</div>
+        <div class="kpi-val" id="kpiLatest" style="font-size:1.15rem;">—</div>
+      </div>
+    </div>
+
+    <div class="grid-charts">
+      <div class="card">
+        <div class="kpi-label" style="margin-bottom:8px;">Registrations Over Time</div>
+        <div class="chart-box"><canvas id="timelineChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label" style="margin-bottom:8px;">Breakdown by Family / Category</div>
+        <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+      </div>
+      <div class="card" style="grid-column: 1 / -1;">
+        <div class="kpi-label" style="margin-bottom:8px;">Members per Entry (Top 15)</div>
+        <div class="chart-box"><canvas id="membersChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input type="search" id="searchInput" placeholder="Search name, family, phone, place..." style="min-width:260px;" />
+        <div class="sub" id="rowCount">0 rows</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzFkaUjl2vM4YG-RJ76zixkcWaplqfwHCZNc1QJEoeV-T9vDfwpOmC7loXdxFZQIxhx/exec";
+
+    let allRows = [];
+    let headers = [];
+    let charts = {};
+
+    function findKey(row, candidates) {
+      const keys = Object.keys(row);
+      for (const c of candidates) {
+        const match = keys.find(k => k.toLowerCase().includes(c));
+        if (match) return match;
+      }
+      return null;
+    }
+
+    function parseNumber(val) {
+      const n = parseFloat(String(val ?? "").replace(/[^\d.-]/g, ""));
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function formatDateKey(val) {
+      if (!val) return "Unknown";
+      const d = new Date(val);
+      if (!isNaN(d.getTime())) {
+        return d.toISOString().slice(0, 10);
+      }
+      return String(val).slice(0, 10);
+    }
+
+    function renderCharts(rows) {
+      const dateKey = rows.length ? findKey(rows[0], ["date", "time", "timestamp", "created"]) : null;
+      const catKey  = rows.length ? findKey(rows[0], ["family", "house", "branch", "group", "category", "place", "ward"]) : null;
+      const memKey  = rows.length ? findKey(rows[0], ["member", "count", "people", "persons", "attend", "total"]) : null;
+      const nameKey = rows.length ? findKey(rows[0], ["name", "full", "head"]) : null;
+
+      // 1. Timeline
+      const dateCounts = {};
+      rows.forEach(r => {
+        const k = dateKey ? formatDateKey(r[dateKey]) : "Entries";
+        dateCounts[k] = (dateCounts[k] || 0) + 1;
+      });
+      const dateLabels = Object.keys(dateCounts).sort();
+      const dateValues = dateLabels.map(k => dateCounts[k]);
+
+      // 2. Category
+      const catCounts = {};
+      rows.forEach(r => {
+        const k = catKey ? (String(r[catKey] || "Unspecified").trim() || "Unspecified") : "All";
+        catCounts[k] = (catCounts[k] || 0) + 1;
+      });
+      const catLabels = Object.keys(catCounts);
+      const catValues = catLabels.map(k => catCounts[k]);
+
+      // 3. Members per entry (Top 15)
+      const topRows = rows.slice(0, 15);
+      const memLabels = topRows.map((r, i) => (nameKey && r[nameKey]) ? String(r[nameKey]) : `Entry ${i + 1}`);
+      const memValues = topRows.map(r => memKey ? parseNumber(r[memKey]) : 1);
+
+      Object.values(charts).forEach(c => c.destroy());
+
+      charts.timeline = new Chart(document.getElementById("timelineChart"), {
+        type: "line",
+        data: {
+          labels: dateLabels,
+          datasets: [{ label: "Registrations", data: dateValues, tension: 0.3, fill: true }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      charts.category = new Chart(document.getElementById("categoryChart"), {
+        type: "doughnut",
+        data: {
+          labels: catLabels,
+          datasets: [{ data: catValues }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      charts.members = new Chart(document.getElementById("membersChart"), {
+        type: "bar",
+        data: {
+          labels: memLabels,
+          datasets: [{ label: memKey || "Count", data: memValues }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderKPIs(rows) {
+      document.getElementById("kpiTotal").textContent = rows.length;
+      if (!rows.length) {
+        document.getElementById("kpiMembers").textContent = "0";
+        document.getElementById("kpiGroups").textContent = "0";
+        document.getElementById("kpiLatest").textContent = "—";
+        return;
+      }
+      const memKey = findKey(rows[0], ["member", "count", "people", "persons", "attend", "total"]);
+      const catKey = findKey(rows[0], ["family", "house", "branch", "group", "category", "place"]);
+      const nameKey = findKey(rows[0], ["name", "full", "head"]);
+
+      const totalMembers = memKey
+        ? rows.reduce((sum, r) => sum + parseNumber(r[memKey]), 0)
+        : rows.length;
+      const groups = new Set(rows.map(r => catKey ? String(r[catKey] || "").trim() : "").filter(Boolean));
+
+      document.getElementById("kpiMembers").textContent = totalMembers;
+      document.getElementById("kpiGroups").textContent = catKey ? groups.size : "—";
+      const last = rows[rows.length - 1];
+      document.getElementById("kpiLatest").textContent = (nameKey && last[nameKey]) ? String(last[nameKey]) : "Updated";
+    }
+
+    function renderTable(rows) {
+      const thead = document.getElementById("thead");
+      const tbody = document.getElementById("tbody");
+      document.getElementById("rowCount").textContent = `${rows.length} rows`;
+
+      if (!rows.length) {
+        thead.innerHTML = "";
+        tbody.innerHTML = "<tr><td>No matching records</td></tr>";
+        return;
+      }
+
+      thead.innerHTML = "<tr>" + headers.map(h => `<th>${escapeHtml(h)}</th>`).join("") + "</tr>";
+      tbody.innerHTML = rows.map(r =>
+        "<tr>" + headers.map(h => `<td>${escapeHtml(r[h] ?? "")}</td>`).join("") + "</tr>"
+      ).join("");
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function applyFilter() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      if (!q) return renderTable(allRows);
+      const filtered = allRows.filter(r =>
+        Object.values(r).some(v => String(v ?? "").toLowerCase().includes(q))
+      );
+      renderTable(filtered);
+    }
+
+    async function loadData() {
+      const status = document.getElementById("statusText");
+      status.textContent = "Fetching latest data from Google Sheets...";
+      try {
+        const res = await fetch(SCRIPT_URL);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        allRows = Array.isArray(data.rows) ? data.rows : [];
+        headers = allRows.length ? Object.keys(allRows[0]) : [];
+
+        renderKPIs(allRows);
+        renderCharts(allRows);
+        applyFilter();
+        status.textContent = `Synced at ${new Date().toLocaleTimeString()} (${allRows.length} records)`;
+      } catch (err) {
+        status.textContent = `Error loading data: ${err.message}. Check Apps Script doGet() & "Anyone" access.`;
+      }
+    }
+
+    function exportCSV() {
+      if (!allRows.length) return;
+      const csv = [
+        headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(","),
+        ...allRows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+      ].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "fmily-meetup-dashboard.csv";
+      a.click();
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", loadData);
+    document.getElementById("exportBtn").addEventListener("click", exportCSV);
+    document.getElementById("searchInput").addEventListener("input", applyFilter);
+
+    loadData();
+  </script>
+</body>
+</html>
