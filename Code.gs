@@ -61,3 +61,34 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
   }
 }
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheets()[0]; // Allenkil ss.getSheetByName("Sheet1")
+    const values = sheet.getDataRange().getValues();
+
+    if (values.length < 2) {
+      return ContentService
+        .createTextOutput(JSON.stringify({ rows: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    const headers = values[0].map(h => String(h).trim());
+    const rows = values.slice(1)
+      .filter(r => r.some(cell => String(cell).trim() !== ""))
+      .map(r => {
+        const obj = {};
+        headers.forEach((h, i) => { obj[h] = r[i]; });
+        return obj;
+      });
+
+    return ContentService
+      .createTextOutput(JSON.stringify({ rows }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
