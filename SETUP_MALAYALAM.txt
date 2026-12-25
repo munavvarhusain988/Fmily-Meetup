@@ -1,0 +1,29 @@
+കുടുംബ സംഗമം 2026 – Google Sheet ബന്ധിപ്പിക്കൽ
+
+ഫയലുകൾ:
+- index.html: വെബ്സൈറ്റ്
+- Code.gs: Google Apps Script കോഡ്
+
+ക്രമീകരിക്കേണ്ട വിധം:
+1. ഒരു പുതിയ Google Sheet സൃഷ്ടിക്കുക.
+2. ആ Sheet തുറന്ന് Extensions > Apps Script തിരഞ്ഞെടുക്കുക.
+3. Code.gs-ലുള്ള കോഡ് Apps Script editor-ൽ paste ചെയ്ത് Save ചെയ്യുക.
+4. Deploy > New deployment തിരഞ്ഞെടുക്കുക.
+5. Select type: Web app
+6. Execute as: Me
+7. Who has access: Anyone
+8. Deploy അമർത്തി അനുമതികൾ അനുവദിക്കുക.
+9. ലഭിക്കുന്ന Web app URL (https://script.google.com/macros/s/.../exec) copy ചെയ്യുക.
+10. index.html തുറന്ന് താഴെയുള്ള വരിയിൽ URL paste ചെയ്യുക:
+
+   const URL_="PASTE_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE";
+
+11. index.html വീണ്ടും hosting-ൽ upload ചെയ്യുക.
+
+Google Sheet-ൽ Registrations എന്ന tab സ്വയം സൃഷ്ടിക്കപ്പെടും.
+ഓരോ registration-നും പുതിയ row ചേർക്കും.
+
+ശ്രദ്ധിക്കുക:
+- വെബ്സൈറ്റിലെ submit request അയച്ചാൽ ഫോം success screen കാണിക്കും.
+- Google Apps Script deployment access "Anyone" ആയിരിക്കണം.
+- URL /exec-ൽ അവസാനിക്കുന്ന Web app URL ആയിരിക്കണം.
