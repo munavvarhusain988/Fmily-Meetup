@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ml">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -14,7 +14,6 @@
       --muted: #94a3b8;
       --accent: #38bdf8;
       --accent-2: #34d399;
-      --warn: #fbbf24;
       --border: rgba(255,255,255,0.09);
     }
     * { box-sizing: border-box; }
@@ -29,7 +28,7 @@
     header {
       display: flex; flex-wrap: wrap; gap: 12px;
       justify-content: space-between; align-items: center;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
     h1 { margin: 0; font-size: 1.5rem; }
     .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
@@ -41,6 +40,8 @@
     }
     button { cursor: pointer; font-weight: 600; }
     button.primary { background: var(--accent); color: #061220; border: none; }
+    button.pdf { background: #22c55e; color: #04130a; border: none; }
+    .status { font-size: 0.85rem; color: var(--accent-2); margin-bottom: 14px; }
     .grid-kpis {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 14px; margin-bottom: 18px;
@@ -50,12 +51,12 @@
       border-radius: 14px; padding: 16px;
     }
     .kpi-label { color: var(--muted); font-size: 0.82rem; }
-    .kpi-val { font-size: 1.8rem; font-weight: 700; margin-top: 6px; }
+    .kpi-val { font-size: 1.75rem; font-weight: 700; margin-top: 6px; }
     .grid-charts {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 16px; margin-bottom: 18px;
     }
-    .chart-box { position: relative; height: 290px; }
+    .chart-box { position: relative; height: 280px; }
     .toolbar {
       display: flex; flex-wrap: wrap; gap: 10px;
       justify-content: space-between; align-items: center;
@@ -68,66 +69,138 @@
       text-align: left; white-space: nowrap;
     }
     th { color: var(--muted); font-weight: 600; background: var(--card-2); }
-    .status { font-size: 0.85rem; color: var(--accent-2); margin-bottom: 12px; }
+    .print-only { display: none; }
+
+    /* A4 PDF Print Styles */
+    @page {
+      size: A4 portrait;
+      margin: 12mm;
+    }
+    @media print {
+      * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        padding: 0 !important;
+        font-size: 10pt;
+      }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .wrap { max-width: 100% !important; }
+      .card {
+        background: #ffffff !important;
+        border: 1px solid #d1d5db !important;
+        border-radius: 6px !important;
+        padding: 10px !important;
+        break-inside: avoid;
+      }
+      .grid-kpis {
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 8px !important;
+        margin-bottom: 12px !important;
+      }
+      .kpi-label { color: #4b5563 !important; font-size: 8pt !important; }
+      .kpi-val { color: #111827 !important; font-size: 14pt !important; }
+      .grid-charts {
+        grid-template-columns: 1fr 1fr !important;
+        gap: 10px !important;
+        margin-bottom: 12px !important;
+      }
+      .chart-box { height: 190px !important; }
+      table { font-size: 8.5pt !important; }
+      th {
+        background: #f3f4f6 !important;
+        color: #111827 !important;
+        border: 1px solid #d1d5db !important;
+        padding: 6px !important;
+      }
+      td {
+        color: #111827 !important;
+        border: 1px solid #e5e7eb !important;
+        padding: 5px 6px !important;
+        white-space: normal !important;
+      }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
+    <!-- Print Header -->
+    <div class="print-only" style="margin-bottom:12px; border-bottom:2px solid #111827; padding-bottom:6px;">
+      <h2 style="margin:0; font-size:16pt;">Family Meetup — Registration Report (A4)</h2>
+      <div style="font-size:9pt; color:#4b5563;" id="printMeta"></div>
+    </div>
+
+    <header class="no-print">
       <div>
         <h1>Family Meetup — Registration Dashboard</h1>
-        <div class="sub">Live statistics, graphs &amp; registrations from Google Sheets</div>
+        <div class="sub">Statistics, Graphs &amp; A4 PDF Report</div>
       </div>
       <div class="actions">
         <button class="primary" id="refreshBtn">Refresh Data</button>
+        <button class="pdf" id="pdfBtn">Download A4 PDF Report</button>
         <button id="exportBtn">Download CSV</button>
       </div>
     </header>
 
-    <div class="status" id="statusText">Loading data...</div>
+    <div class="status no-print" id="statusText">Loading data...</div>
 
+    <!-- KPIs -->
     <div class="grid-kpis">
       <div class="card">
         <div class="kpi-label">Total Registrations</div>
         <div class="kpi-val" id="kpiTotal">0</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Total Members / Attendees</div>
-        <div class="kpi-val" id="kpiMembers">0</div>
+        <div class="kpi-label">Average Age</div>
+        <div class="kpi-val" id="kpiAvgAge">0</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Unique Families / Groups</div>
-        <div class="kpi-val" id="kpiGroups">0</div>
+        <div class="kpi-label">Age Range (Min – Max)</div>
+        <div class="kpi-val" id="kpiAgeRange" style="font-size:1.35rem;">—</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Latest Entry</div>
-        <div class="kpi-val" id="kpiLatest" style="font-size:1.15rem;">—</div>
+        <div class="kpi-label">Unique Parents / Families</div>
+        <div class="kpi-val" id="kpiFamilies">0</div>
       </div>
     </div>
 
+    <!-- Graphs -->
     <div class="grid-charts">
       <div class="card">
-        <div class="kpi-label" style="margin-bottom:8px;">Registrations Over Time</div>
-        <div class="chart-box"><canvas id="timelineChart"></canvas></div>
+        <div class="kpi-label" style="margin-bottom:8px;">Registrations by Date</div>
+        <div class="chart-box"><canvas id="dateChart"></canvas></div>
       </div>
       <div class="card">
-        <div class="kpi-label" style="margin-bottom:8px;">Breakdown by Family / Category</div>
-        <div class="chart-box"><canvas id="categoryChart"></canvas></div>
+        <div class="kpi-label" style="margin-bottom:8px;">Age Group Distribution</div>
+        <div class="chart-box"><canvas id="ageChart"></canvas></div>
       </div>
       <div class="card" style="grid-column: 1 / -1;">
-        <div class="kpi-label" style="margin-bottom:8px;">Members per Entry (Top 15)</div>
-        <div class="chart-box"><canvas id="membersChart"></canvas></div>
+        <div class="kpi-label" style="margin-bottom:8px;">Top Families (by Father / Mother Name)</div>
+        <div class="chart-box" style="height:240px;"><canvas id="familyChart"></canvas></div>
       </div>
     </div>
 
+    <!-- Table -->
     <div class="card">
-      <div class="toolbar">
-        <input type="search" id="searchInput" placeholder="Search name, family, phone, place..." style="min-width:260px;" />
-        <div class="sub" id="rowCount">0 rows</div>
+      <div class="toolbar no-print">
+        <input type="search" id="searchInput" placeholder="Search Name, Mobile, Age, Father/Mother..." style="min-width:280px;" />
+        <div class="sub" id="rowCount">0 records</div>
       </div>
       <div class="table-wrap">
         <table>
-          <thead id="thead"></thead>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Registration Date &amp; Time</th>
+              <th>Name</th>
+              <th>Mobile Number</th>
+              <th>Age</th>
+              <th>Father / Mother Name</th>
+            </tr>
+          </thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
@@ -138,129 +211,37 @@
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyXualxMzPbDTJroUcjglJOxcGuSif0ievwrSLagBrYp9RXnq8oWagXI5kcAUu2Lgka/exec";
 
     let allRows = [];
-    let headers = [];
     let charts = {};
 
-    function findKey(row, candidates) {
+    function getVal(row, names) {
       const keys = Object.keys(row);
-      for (const c of candidates) {
-        const match = keys.find(k => k.toLowerCase().includes(c));
-        if (match) return match;
+      for (const n of names) {
+        const k = keys.find(key => key.toLowerCase().replace(/\s+/g, "").includes(n.toLowerCase().replace(/\s+/g, "")));
+        if (k) return row[k];
       }
-      return null;
+      return "";
     }
 
-    function parseNumber(val) {
-      const n = parseFloat(String(val ?? "").replace(/[^\d.-]/g, ""));
-      return Number.isFinite(n) ? n : 0;
+    function normalizeRow(r) {
+      return {
+        dateTime: String(getVal(r, ["Registration Date", "Date", "Timestamp", "Time"]) ?? "").trim(),
+        name: String(getVal(r, ["Name"]) ?? "").trim(),
+        mobile: String(getVal(r, ["Mobile Number", "Mobile", "Phone"]) ?? "").trim(),
+        ageRaw: getVal(r, ["Age"]),
+        parent: String(getVal(r, ["Father / Mother Name", "Father", "Mother", "Parent"]) ?? "").trim()
+      };
     }
 
-    function formatDateKey(val) {
+    function parseAge(v) {
+      const n = parseInt(String(v ?? "").replace(/[^\d]/g, ""), 10);
+      return Number.isFinite(n) && n > 0 && n < 120 ? n : null;
+    }
+
+    function formatDateOnly(val) {
       if (!val) return "Unknown";
       const d = new Date(val);
-      if (!isNaN(d.getTime())) {
-        return d.toISOString().slice(0, 10);
-      }
+      if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
       return String(val).slice(0, 10);
-    }
-
-    function renderCharts(rows) {
-      const dateKey = rows.length ? findKey(rows[0], ["date", "time", "timestamp", "created"]) : null;
-      const catKey  = rows.length ? findKey(rows[0], ["family", "house", "branch", "group", "category", "place", "ward"]) : null;
-      const memKey  = rows.length ? findKey(rows[0], ["member", "count", "people", "persons", "attend", "total"]) : null;
-      const nameKey = rows.length ? findKey(rows[0], ["name", "full", "head"]) : null;
-
-      // 1. Timeline
-      const dateCounts = {};
-      rows.forEach(r => {
-        const k = dateKey ? formatDateKey(r[dateKey]) : "Entries";
-        dateCounts[k] = (dateCounts[k] || 0) + 1;
-      });
-      const dateLabels = Object.keys(dateCounts).sort();
-      const dateValues = dateLabels.map(k => dateCounts[k]);
-
-      // 2. Category
-      const catCounts = {};
-      rows.forEach(r => {
-        const k = catKey ? (String(r[catKey] || "Unspecified").trim() || "Unspecified") : "All";
-        catCounts[k] = (catCounts[k] || 0) + 1;
-      });
-      const catLabels = Object.keys(catCounts);
-      const catValues = catLabels.map(k => catCounts[k]);
-
-      // 3. Members per entry (Top 15)
-      const topRows = rows.slice(0, 15);
-      const memLabels = topRows.map((r, i) => (nameKey && r[nameKey]) ? String(r[nameKey]) : `Entry ${i + 1}`);
-      const memValues = topRows.map(r => memKey ? parseNumber(r[memKey]) : 1);
-
-      Object.values(charts).forEach(c => c.destroy());
-
-      charts.timeline = new Chart(document.getElementById("timelineChart"), {
-        type: "line",
-        data: {
-          labels: dateLabels,
-          datasets: [{ label: "Registrations", data: dateValues, tension: 0.3, fill: true }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
-      });
-
-      charts.category = new Chart(document.getElementById("categoryChart"), {
-        type: "doughnut",
-        data: {
-          labels: catLabels,
-          datasets: [{ data: catValues }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
-      });
-
-      charts.members = new Chart(document.getElementById("membersChart"), {
-        type: "bar",
-        data: {
-          labels: memLabels,
-          datasets: [{ label: memKey || "Count", data: memValues }]
-        },
-        options: { responsive: true, maintainAspectRatio: false }
-      });
-    }
-
-    function renderKPIs(rows) {
-      document.getElementById("kpiTotal").textContent = rows.length;
-      if (!rows.length) {
-        document.getElementById("kpiMembers").textContent = "0";
-        document.getElementById("kpiGroups").textContent = "0";
-        document.getElementById("kpiLatest").textContent = "—";
-        return;
-      }
-      const memKey = findKey(rows[0], ["member", "count", "people", "persons", "attend", "total"]);
-      const catKey = findKey(rows[0], ["family", "house", "branch", "group", "category", "place"]);
-      const nameKey = findKey(rows[0], ["name", "full", "head"]);
-
-      const totalMembers = memKey
-        ? rows.reduce((sum, r) => sum + parseNumber(r[memKey]), 0)
-        : rows.length;
-      const groups = new Set(rows.map(r => catKey ? String(r[catKey] || "").trim() : "").filter(Boolean));
-
-      document.getElementById("kpiMembers").textContent = totalMembers;
-      document.getElementById("kpiGroups").textContent = catKey ? groups.size : "—";
-      const last = rows[rows.length - 1];
-      document.getElementById("kpiLatest").textContent = (nameKey && last[nameKey]) ? String(last[nameKey]) : "Updated";
-    }
-
-    function renderTable(rows) {
-      const thead = document.getElementById("thead");
-      const tbody = document.getElementById("tbody");
-      document.getElementById("rowCount").textContent = `${rows.length} rows`;
-
-      if (!rows.length) {
-        thead.innerHTML = "";
-        tbody.innerHTML = "<tr><td>No matching records</td></tr>";
-        return;
-      }
-
-      thead.innerHTML = "<tr>" + headers.map(h => `<th>${escapeHtml(h)}</th>`).join("") + "</tr>";
-      tbody.innerHTML = rows.map(r =>
-        "<tr>" + headers.map(h => `<td>${escapeHtml(r[h] ?? "")}</td>`).join("") + "</tr>"
-      ).join("");
     }
 
     function escapeHtml(str) {
@@ -269,11 +250,121 @@
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
+    function renderKPIs(rows) {
+      document.getElementById("kpiTotal").textContent = rows.length;
+      const ages = rows.map(r => parseAge(r.ageRaw)).filter(a => a !== null);
+
+      if (ages.length) {
+        const avg = (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1);
+        document.getElementById("kpiAvgAge").textContent = avg;
+        document.getElementById("kpiAgeRange").textContent = `${Math.min(...ages)} – ${Math.max(...ages)}`;
+      } else {
+        document.getElementById("kpiAvgAge").textContent = "—";
+        document.getElementById("kpiAgeRange").textContent = "—";
+      }
+
+      const families = new Set(rows.map(r => r.parent.toLowerCase()).filter(Boolean));
+      document.getElementById("kpiFamilies").textContent = families.size;
+    }
+
+    function renderCharts(rows) {
+      Object.values(charts).forEach(c => c.destroy());
+
+      // 1. Registrations by Date
+      const dateMap = {};
+      rows.forEach(r => {
+        const k = formatDateOnly(r.dateTime);
+        dateMap[k] = (dateMap[k] || 0) + 1;
+      });
+      const dateLabels = Object.keys(dateMap).sort();
+      const dateVals = dateLabels.map(k => dateMap[k]);
+
+      // 2. Age Groups
+      const ageGroups = { "0–12": 0, "13–19": 0, "20–35": 0, "36–50": 0, "51+": 0, "Unknown": 0 };
+      rows.forEach(r => {
+        const a = parseAge(r.ageRaw);
+        if (a === null) ageGroups["Unknown"]++;
+        else if (a <= 12) ageGroups["0–12"]++;
+        else if (a <= 19) ageGroups["13–19"]++;
+        else if (a <= 35) ageGroups["20–35"]++;
+        else if (a <= 50) ageGroups["36–50"]++;
+        else ageGroups["51+"]++;
+      });
+
+      // 3. Top Families (Father / Mother Name)
+      const famMap = {};
+      rows.forEach(r => {
+        const k = r.parent || "Not Specified";
+        famMap[k] = (famMap[k] || 0) + 1;
+      });
+      const topFam = Object.entries(famMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+      charts.date = new Chart(document.getElementById("dateChart"), {
+        type: "line",
+        data: {
+          labels: dateLabels,
+          datasets: [{
+            label: "Registrations",
+            data: dateVals,
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56,189,248,0.18)",
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      charts.age = new Chart(document.getElementById("ageChart"), {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(ageGroups),
+          datasets: [{
+            data: Object.values(ageGroups),
+            backgroundColor: ["#38bdf8", "#34d399", "#fbbf24", "#a78bfa", "#f87171", "#64748b"]
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      charts.family = new Chart(document.getElementById("familyChart"), {
+        type: "bar",
+        data: {
+          labels: topFam.map(x => x[0]),
+          datasets: [{
+            label: "Members Registered",
+            data: topFam.map(x => x[1]),
+            backgroundColor: "#34d399"
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderTable(rows) {
+      const tbody = document.getElementById("tbody");
+      document.getElementById("rowCount").textContent = `${rows.length} records`;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6">No records found</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(r.dateTime)}</td>
+          <td>${escapeHtml(r.name)}</td>
+          <td>${escapeHtml(r.mobile)}</td>
+          <td>${escapeHtml(r.ageRaw ?? "")}</td>
+          <td>${escapeHtml(r.parent)}</td>
+        </tr>
+      `).join("");
+    }
+
     function applyFilter() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       if (!q) return renderTable(allRows);
       const filtered = allRows.filter(r =>
-        Object.values(r).some(v => String(v ?? "").toLowerCase().includes(q))
+        `${r.dateTime} ${r.name} ${r.mobile} ${r.ageRaw} ${r.parent}`.toLowerCase().includes(q)
       );
       renderTable(filtered);
     }
@@ -286,32 +377,44 @@
         const data = await res.json();
         if (data.error) throw new Error(data.error);
 
-        allRows = Array.isArray(data.rows) ? data.rows : [];
-        headers = allRows.length ? Object.keys(allRows[0]) : [];
+        const rawRows = Array.isArray(data.rows) ? data.rows : [];
+        allRows = rawRows.map(normalizeRow);
 
         renderKPIs(allRows);
         renderCharts(allRows);
         applyFilter();
-        status.textContent = `Synced at ${new Date().toLocaleTimeString()} (${allRows.length} records)`;
+
+        const now = new Date().toLocaleString();
+        status.textContent = `Synced at ${now} (${allRows.length} registrations)`;
+        document.getElementById("printMeta").textContent = `Generated on: ${now} | Total Registrations: ${allRows.length}`;
       } catch (err) {
-        status.textContent = `Error loading data: ${err.message}. Check Apps Script doGet() & "Anyone" access.`;
+        status.textContent = `Error: ${err.message}. Check Apps Script doGet() & "Anyone" access.`;
       }
+    }
+
+    function downloadPDF() {
+      document.getElementById("printMeta").textContent =
+        `Generated on: ${new Date().toLocaleString()} | Total Registrations: ${allRows.length}`;
+      window.print();
     }
 
     function exportCSV() {
       if (!allRows.length) return;
+      const head = ["Registration Date & Time", "Name", "Mobile Number", "Age", "Father / Mother Name"];
       const csv = [
-        headers.map(h => `"${String(h).replace(/"/g, '""')}"`).join(","),
-        ...allRows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+        head.map(h => `"${h}"`).join(","),
+        ...allRows.map(r => [r.dateTime, r.name, r.mobile, r.ageRaw ?? "", r.parent]
+          .map(v => `"${String(v).replace(/"/g, '""')}"`).join(","))
       ].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = "fmily-meetup-dashboard.csv";
+      a.download = "family-meetup-report.csv";
       a.click();
     }
 
     document.getElementById("refreshBtn").addEventListener("click", loadData);
+    document.getElementById("pdfBtn").addEventListener("click", downloadPDF);
     document.getElementById("exportBtn").addEventListener("click", exportCSV);
     document.getElementById("searchInput").addEventListener("input", applyFilter);
 
